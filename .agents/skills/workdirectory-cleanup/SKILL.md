@@ -15,8 +15,11 @@ thread is unclear, ask before archiving. Never assume the current or newest
 thread is the task thread.
 
 1. **Archive.** Follow [the existing archive workflow](../using-otterfactory/SKILL.md#existing-tasks).
-   Stop writers, run `./otter archive NAME`, then use `t3_project_update` with
-   the matched `projectId` and `archived: true`. Preserve branches and history.
+   Stop writers, check `./otter item list --workdirectory NAME` if a tracker store is
+   in use (capturing any unfinished handoff note first), run `./otter archive NAME`
+   (which automatically releases active worker claim leases while preserving item
+   history), then use `t3_project_update` with the matched `projectId` and
+   `archived: true`. Preserve branches and history.
    If either archive fails, report what succeeded and stop before settling.
 2. **Settle.** Call `t3_thread_organize` with the saved `threadId` and
    `action: "settle"` unless already settled. Leave the coordinator and all
