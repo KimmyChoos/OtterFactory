@@ -22,8 +22,9 @@ class Workspace(unittest.TestCase):
         root = Path(temp.name).resolve()
         self.factory = root / "Factory"
         self.factory.mkdir()
-        for file in ["otter", "factory.py", "landing.py", ".gitignore"]:
+        for file in ["otter", "factory.py", "factory_tracker.py", "landing.py", ".gitignore"]:
             shutil.copy(factory.ROOT / file, self.factory)
+        shutil.copytree(factory.ROOT / "tracker", self.factory / "tracker")
         self.store = self.factory / ".workdirectories"
         self.task = self.store / "demo"
         self.client, self.server = root / "Client", root / "Server"
@@ -82,18 +83,26 @@ class Workspace(unittest.TestCase):
 
 
 class Lifecycle(Workspace):
-    def test_ui_skill_reachable_from_factory_and_new_task(self):
-        skill = Path(".agents/skills/ui-visual-evidence/SKILL.md")
-        target = self.factory / skill
-        target.parent.mkdir(parents=True)
-        shutil.copy(factory.ROOT / skill, target)
+    def test_skills_reachable_from_factory_and_new_task(self):
+        for rel in (
+            Path(".agents/skills/ui-visual-evidence/SKILL.md"),
+            Path(".agents/skills/task-tracker/SKILL.md"),
+        ):
+            target = self.factory / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(factory.ROOT / rel, target)
         shutil.copy(factory.ROOT / "AGENTS.md", self.factory)
         self.run_cli("create", "demo", "Client")
         for folder in (self.factory, self.task):
-            with self.subTest(folder=folder):
-                instructions = (folder / "AGENTS.md").read_text()
-                links = re.findall(r"\]\(([^)]+/SKILL\.md)\)", instructions)
-                self.assertIn(target, [(folder / link).resolve() for link in links])
+            instructions = (folder / "AGENTS.md").read_text()
+            links = re.findall(r"\]\(([^)]+/SKILL\.md)\)", instructions)
+            resolved = [(folder / link).resolve() for link in links]
+            for rel in (
+                Path(".agents/skills/ui-visual-evidence/SKILL.md"),
+                Path(".agents/skills/task-tracker/SKILL.md"),
+            ):
+                with self.subTest(folder=folder, skill=str(rel)):
+                    self.assertIn(self.factory / rel, resolved)
 
     def test_latest_on_create_and_add(self):
         sha = self.advance_main(self.client)

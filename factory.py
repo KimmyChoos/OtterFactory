@@ -181,6 +181,9 @@ class Task:
                     "to show phone and desktop results locally with mock data only.\n"
                     "For workdirectory operations or landing, use the corresponding "
                     "skill under ../../.agents/skills/ and run ../../otter from here.\n"
+                    "For tracked backlog items, use "
+                    "[task-tracker](../../.agents/skills/task-tracker/SKILL.md) "
+                    "and run ../../otter item from here.\n"
                 )
             for name, entry in pending.items():
                 repo = source(name)

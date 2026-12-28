@@ -13,8 +13,10 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
 ## Start a task
 
 1. Choose a short kebab-case name from the request and identify the sibling repos needed.
-   Run `./otter create NAME REPO [REPO ...]`. Each checkout starts at a newly fetched
-   `origin/main`. A failed fetch needs a fix before proceeding. Never fall back to local main.
+   Run `./otter create NAME REPO [REPO ...]`. When starting from a tracked backlog
+   item, pass `--item ITEM_ID` to bind the new workdirectory once created (if a fetch
+   fails, nothing is bound). Each checkout starts at a newly fetched `origin/main`.
+   A failed fetch needs a fix before proceeding. Never fall back to local main.
 2. Read the JSON result. Its `project` object is the input to `t3_project_create`.
    Look up the exact `workspaceRoot` in `t3_project_list` first, paging as needed.
    Reuse a match and update its `trackedFolders` if necessary. Keep unrelated folders.
@@ -27,6 +29,8 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
    Tell the thread to read its AGENTS.md and work in those checkouts. Do not create
    another worktree or delegate the task. Follow with `t3_thread_read` and return the
    exact thread link. Reuse the same clientRequestId when retrying a lost launch response.
+   When starting from a tracked item, include the `ITEM_ID` in the first message and
+   bind the thread link via `./otter item bind ITEM_ID --kind t3_thread --ref LINK --binding-key t3_thread:THREAD_ID`.
    If T3 is unavailable, report the saved path and unfinished thread setup.
 4. Use shared `notes.md` and `artifacts/` as useful. No required planning or review phases.
 

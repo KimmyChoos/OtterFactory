@@ -54,5 +54,8 @@ for follow-up. Cleanup and archive each require an explicit request.
    step 2. After squash or rebase, replay only the child's unique changes if needed.
    Keep the landed parent's branch intact. Do not force-push without authorization.
 5. Finish when every intended PR is verified merged. Report links, merge order,
-   verification and outstanding work. If partially landed, name exactly what landed
-   and what remains. Resume from live GitHub state. Never roll back unrelated merges.
+   verification and outstanding work. If the workdirectory is bound to a tracked
+   item (`./otter item list --workdirectory NAME`), record each merge SHA and close
+   it via `./otter item close ITEM_ID --reason verified_merged --evidence "..." --meta '{"mergeSha":"..."}'`.
+   If partially landed, name exactly what landed and what remains. Resume from live
+   GitHub state. Never roll back unrelated merges.

@@ -9,6 +9,8 @@ import subprocess
 import sys
 
 import factory
+import factory_tracker
+from tracker.core import TrackerError
 
 
 def main():
@@ -29,8 +31,15 @@ def main():
             parser.add_argument("name")
         if action in ("create", "add"):
             parser.add_argument("repos", nargs="+", metavar="REPO")
+        if action == "create":
+            parser.add_argument("--item", default=None, help="Bind a canonical tracker item ID")
+    factory_tracker.register_cli(commands)
     args = cli.parse_args()
     os.umask(0o077)
+    if args.command == "item":
+        return factory_tracker.dispatch(args)
+    if args.command == "create" and args.item:
+        factory_tracker.verify_item_for_create(args.item)
     factory.ensure_store()
     with (factory.STORE / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -39,11 +48,25 @@ def main():
         task = factory.Task(args.name, create=args.command == "create")
         if args.command in ("create", "add"):
             task.add(args.repos)
+            if args.command == "create" and args.item:
+                factory_tracker.on_workdirectory_created(args.item, args.name, args.repos)
+                status = task.status()
+                status["boundItem"] = args.item
+                return status
         elif args.command == "delete":
             task.delete()
-            return {"deleted": args.name}
+            released = factory_tracker.on_workdirectory_lifecycle(args.name, "deleted")
+            result = {"deleted": args.name}
+            if released:
+                result["trackerItemsUpdated"] = released
+            return result
         elif args.command == "archive":
             task.archive()
+            released = factory_tracker.on_workdirectory_lifecycle(args.name, "archived")
+            status = task.status()
+            if released:
+                status["trackerItemsUpdated"] = released
+            return status
         elif args.command == "restore":
             task.restore()
         elif args.command == "preflight":
@@ -57,7 +80,10 @@ if __name__ == "__main__":
     try:
         result = main()
         print(json.dumps(result, indent=2))
-        if result.get("ready") is False:
+        if result.get("ready") is False or result.get("ok") is False:
             sys.exit(1)
+    except TrackerError as error:
+        print(json.dumps(error.to_dict(), indent=2))
+        sys.exit(error.exit_code)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         sys.exit(f"otter: {error}")

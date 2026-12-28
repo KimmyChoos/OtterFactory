@@ -50,6 +50,22 @@ T3 and remote mutations. The CLI prints JSON and works without a running service
 ./otter preflight onboarding
 ```
 
+## Task tracker
+
+`./otter item ...` manages canonical cross-project items (bugs, features,
+improvements, chores, spikes) in a local SQLite WAL store under
+`.workdirectories/.tracker/tracker.db`, with FTS5 deduplication, strict `inbox`
+triage, orthogonal `impact` vs. `priority`, DAG dependencies, atomic lease claims,
+idempotent `--request-id` retries, and cross-project coordinator reports. See the
+[task-tracker skill](.agents/skills/task-tracker/SKILL.md) for the operating runbook.
+
+The tracker engine (`tracker/`) has zero OtterFactory imports and can also run
+standalone: `python3 -m tracker --db /path/to/sandbox.db ready`. `factory_tracker.py`
+binds it to OtterFactory workdirectories (`./otter create ... --item <id>`,
+`./otter item adopt --dry-run`), hydrates live Git/workdirectory status without
+duplicating it, refuses accidental stores inside linked `OtterFactory` worktrees,
+and preserves items and evidence across `archive`, `restore`, and `delete`.
+
 Each new checkout starts at the SHA freshly fetched from its own `origin/main`.
 An unavailable main aborts creation. Local main and its uncommitted changes stay put.
 
