@@ -47,11 +47,12 @@ def main():
             return factory.list_tasks()
         task = factory.Task(args.name, create=args.command == "create")
         if args.command in ("create", "add"):
-            task.add(args.repos)
-            if args.command == "create" and args.item:
-                factory_tracker.on_workdirectory_created(args.item, args.name, args.repos)
+            item = args.item if args.command == "create" else None
+            task.add(args.repos, item=item)
+            if item:
+                factory_tracker.on_workdirectory_created(item, args.name, args.repos)
                 status = task.status()
-                status["boundItem"] = args.item
+                status["boundItem"] = item
                 return status
         elif args.command == "delete":
             task.delete()

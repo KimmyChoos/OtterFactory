@@ -149,11 +149,49 @@ class Task:
             },
         }
 
-    def add(self, names):
+    def _brief(self, repos, item):
+        checkouts = "\n".join(f"- `{self.path / name}` — [Why this checkout is needed]" for name in repos)
+        tracker = f"\nTracked item `{item}`. Follow the task-tracker skill." if item else ""
+        return f"""# {self.name}
+
+## Original request
+
+[Paste the user's exact request here]
+
+## Additional context
+
+[Relevant prior decisions or none]
+
+## Coordinator interpretation
+
+[What the coordinator understands the goal to be]
+
+## Assumptions
+
+[Unconfirmed choices or none]
+
+## Repositories
+
+{checkouts}
+
+Read-only references — [Paths and reasons or none]
+
+## Expected outcome
+
+[Deliverables and how to verify them]
+
+## Operating instructions
+
+Work in `{self.path}`. Read its AGENTS.md and the instructions in each checkout.
+Use the existing checkouts. Do not create another worktree or delegate this task.{tracker}
+[Task-specific constraints and permissions]
+"""
+
+    def add(self, names, *, item=None):
         self.require("active")
         new = not self.path.exists()
         existing = {r.lower() for r in self.repos}
-        existing.update(["artifacts", "notes.md", "agents.md", MANIFEST])
+        existing.update(["artifacts", "notes.md", "brief.md", "agents.md", MANIFEST])
         pending = {}
         for name in names:
             if name.lower() in existing or os.path.lexists(self.path / name):
@@ -171,10 +209,12 @@ class Task:
                 self.path.mkdir()
                 (self.path / "artifacts").mkdir()
                 (self.path / "notes.md").write_text(f"# {self.name}\n")
+                (self.path / "brief.md").write_text(self._brief(pending, item), encoding="utf-8")
                 (self.path / "AGENTS.md").write_text(
                     f"# {self.name}\n\nWork inside the checkouts in this folder. "
                     "Read ../../AGENTS.md, ../../../AGENTS.md and each relevant repo's "
-                    "AGENTS.md. Shared notes and artifacts are optional.\n"
+                    "AGENTS.md. The [launch brief](brief.md) records the original handoff. "
+                    "Keep it intact and use notes.md for follow-up.\n"
                     "Check and use each repo's declared runtime version when running its tools.\n"
                     "For visible UI changes, use "
                     "[ui-visual-evidence](../../.agents/skills/ui-visual-evidence/SKILL.md) "
