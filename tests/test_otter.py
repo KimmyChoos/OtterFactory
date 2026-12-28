@@ -83,6 +83,38 @@ class Workspace(unittest.TestCase):
 
 
 class Lifecycle(Workspace):
+    def test_launch_brief_is_local_and_survives_follow_up(self):
+        created = self.run_cli("create", "demo", "Client")
+        brief = self.task / "brief.md"
+        template = brief.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^## (.+)$", template, re.M), [
+            "Original request", "Additional context", "Coordinator interpretation",
+            "Assumptions", "Repositories", "Expected outcome", "Operating instructions",
+        ])
+        self.assertIn(created["project"]["workspaceRoot"], template)
+        self.assertIn(created["project"]["trackedFolders"][0]["path"], template)
+        self.assertIn("Read-only references", template)
+        self.assertNotIn("Tracked item", template)
+        self.assertIn("(brief.md)", (self.task / "AGENTS.md").read_text())
+        git(self.factory, "check-ignore", brief)
+
+        request = "Keep “My Settings” as-is.\n\n```\n  preserve whitespace\n```"
+        handoff = template.replace("[Paste the user's exact request here]", request)
+        self.assertIn(request, handoff)
+        brief.write_text(handoff, encoding="utf-8")
+        self.run_cli("add", "demo", "Server")
+        self.assertEqual(brief.read_bytes(), handoff.encode())
+        self.run_cli("archive", "demo")
+        self.assertEqual(brief.read_bytes(), handoff.encode())
+        self.run_cli("restore", "demo")
+        self.assertEqual(brief.read_bytes(), handoff.encode())
+
+    def test_brief_name_reserved_before_creating_worktrees(self):
+        error = self.run_cli("create", "demo", "Client", "BRIEF.md", fail=True)
+        self.assertIn("reserved", error)
+        self.assertFalse(self.task.exists())
+        self.assertEqual(git(self.client, "branch", "--list", self.branch), "")
+
     def test_skills_reachable_from_factory_and_new_task(self):
         for rel in (
             Path(".agents/skills/ui-visual-evidence/SKILL.md"),

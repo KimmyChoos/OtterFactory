@@ -11,6 +11,13 @@ The [workspace skill](.agents/skills/using-otterfactory/SKILL.md) creates the
 checkouts, registers their parent as a T3 project, and opens the task in a new
 thread. The original thread stays available. No particular planning process is required.
 
+The coordinator saves the worker's opening message in `brief.md` at the
+workdirectory root and links it alongside the thread. Your original wording
+appears first. Prior decisions, the coordinator's interpretation, assumptions,
+repo choices, expected results and operating instructions follow separately.
+Each checkout has a reason, and read-only references are listed separately.
+The coordinator marks any missing text or redactions and omits credentials.
+
 Ask to **land this workdirectory** to prepare, publish and merge its PRs. The
 [landing skill](.agents/skills/land-prs/SKILL.md) checks all repos first and
 rechecks the remaining PRs after each merge. The task stays open for follow-up.
@@ -68,11 +75,15 @@ and preserves items and evidence across `archive`, `restore`, and `delete`.
 
 Each new checkout starts at the SHA freshly fetched from its own `origin/main`.
 An unavailable main aborts creation. Local main and its uncommitted changes stay put.
+Running `./otter create` directly creates a [brief template](.agents/skills/using-otterfactory/SKILL.md#launch-brief)
+with checkout paths and any `--item` ID. The coordinator completes it before
+launching T3. Later changes go in `notes.md` so the original handoff stays intact.
 
 ```text
 .workdirectories/onboarding/
   workdirectory.json
   AGENTS.md
+  brief.md
   notes.md
   artifacts/
   Server/

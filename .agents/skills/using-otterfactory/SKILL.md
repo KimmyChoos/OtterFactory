@@ -12,7 +12,9 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
 
 ## Start a task
 
-1. Choose a short kebab-case name from the request and identify the sibling repos needed.
+1. Choose a short kebab-case name. Include the repos the user requested and any
+   needed to implement, build or verify the work. Check repo instructions and
+   dependencies. Record repos used only for background as read-only references.
    Run `./otter create NAME REPO [REPO ...]`. When starting from a tracked backlog
    item, pass `--item ITEM_ID` to bind the new workdirectory once created (if a fetch
    fails, nothing is bound). Each checkout starts at a newly fetched `origin/main`.
@@ -22,17 +24,40 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
    Reuse a match and update its `trackedFolders` if necessary. Keep unrelated folders.
    The workdirectory itself is the T3 project root. Each tracked folder is already
    a linked worktree. Keep auto-pull off for these task checkouts.
-3. The user's request to start an OtterFactory workdirectory includes a new T3 thread.
-   Leave the coordinator where it is. Use `t3_thread_launch` for that project with
-   `workspaceStrategy: { "type": "root" }`, a descriptive title, and a first message
-   carrying the original task, relevant decisions, absolute workspace path and repo names.
-   Tell the thread to read its AGENTS.md and work in those checkouts. Do not create
-   another worktree or delegate the task. Follow with `t3_thread_read` and return the
-   exact thread link. Reuse the same clientRequestId when retrying a lost launch response.
-   When starting from a tracked item, include the `ITEM_ID` in the first message and
-   bind the thread link via `./otter item bind ITEM_ID --kind t3_thread --ref LINK --binding-key t3_thread:THREAD_ID`.
+3. Complete the [launch brief](#launch-brief) in `workspaceRoot/brief.md`.
+   Compare the saved original request with the user's message before sending.
+4. Starting a workdirectory includes a new T3 thread. Leave the coordinator where
+   it is. Use `t3_thread_launch` with this project, `workspaceStrategy: { "type": "root" }`
+   and a descriptive title. Read the completed file and pass its full text unchanged
+   as `message`. Reuse that text and the same clientRequestId on a lost response.
+   Follow with `t3_thread_read` from the start (`afterPosition: -1`). Check the
+   opening message against the brief, reading any truncated remainder. Report
+   discrepancies and correct them in the same thread. Return its exact link and
+   the local brief link. For tracked work, bind the thread via
+   `./otter item bind ITEM_ID --kind t3_thread --ref LINK --binding-key t3_thread:THREAD_ID`.
    If T3 is unavailable, report the saved path and unfinished thread setup.
-4. Use shared `notes.md` and `artifacts/` as useful. No required planning or review phases.
+
+### Launch brief
+
+Replace all template prompts before launch. Keep short tasks short.
+
+- **Original request** — Copy the user's words verbatim, including typos, line
+  breaks and exclusions. Keep any follow-up messages distinct. If the original
+  text is unavailable, say so and identify the source you have. Mark any
+  redactions explicitly. Never copy credentials into a brief or thread.
+- **Additional context** — Include only relevant prior decisions and references.
+- **Coordinator interpretation** and **Assumptions** — Separate your reading of
+  the goal from unconfirmed choices. The user's instructions take precedence.
+- **Repositories** — Explain why each checkout is included. Give paths and reasons
+  for read-only references separately. Check the list against `trackedFolders`.
+- **Expected outcome** — State what to deliver and how to check it. Preserve the
+  user's scope, including whether they asked for exploration or implementation.
+- **Operating instructions** — Keep the generated workspace and any tracker ID.
+  Add applicable skills, constraints and permissions. Use `None` for empty sections.
+
+Keep the launch brief local and unchanged after sending. Send later clarifications
+to the same worker and use `notes.md` for follow-up, including repos added later.
+Use `artifacts/` for evidence. No required planning or review phases.
 
 ## Try a draft skill on a feature
 

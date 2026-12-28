@@ -116,6 +116,10 @@ class FactoryTrackerTests(unittest.TestCase):
         git(self.server, "remote", "set-url", "origin", self.root / "Server.git")
         created = self.run_json("create", "demo", "Client", "Server", "--item", item_id)
         self.assertEqual(created["boundItem"], item_id)
+        brief = (self.store / "demo" / "brief.md").read_text(encoding="utf-8")
+        self.assertIn(item_id, brief)
+        for folder in created["project"]["trackedFolders"]:
+            self.assertIn(folder["path"], brief)
 
         # Doctor warns about active bound workdirectory without t3_thread
         doc = self.run_json("item", "doctor")
