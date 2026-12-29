@@ -116,10 +116,12 @@ class Lifecycle(Workspace):
         self.assertEqual(git(self.client, "branch", "--list", self.branch), "")
 
     def test_skills_reachable_from_factory_and_new_task(self):
-        for rel in (
+        skills = (
             Path(".agents/skills/ui-visual-evidence/SKILL.md"),
+            Path(".agents/skills/ios-testflight/SKILL.md"),
             Path(".agents/skills/task-tracker/SKILL.md"),
-        ):
+        )
+        for rel in skills:
             target = self.factory / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(factory.ROOT / rel, target)
@@ -129,10 +131,7 @@ class Lifecycle(Workspace):
             instructions = (folder / "AGENTS.md").read_text()
             links = re.findall(r"\]\(([^)]+/SKILL\.md)\)", instructions)
             resolved = [(folder / link).resolve() for link in links]
-            for rel in (
-                Path(".agents/skills/ui-visual-evidence/SKILL.md"),
-                Path(".agents/skills/task-tracker/SKILL.md"),
-            ):
+            for rel in skills:
                 with self.subTest(folder=folder, skill=str(rel)):
                     self.assertIn(self.factory / rel, resolved)
 

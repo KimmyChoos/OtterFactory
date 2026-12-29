@@ -219,6 +219,8 @@ Use the existing checkouts. Do not create another worktree or delegate this task
                     "For visible UI changes, use "
                     "[ui-visual-evidence](../../.agents/skills/ui-visual-evidence/SKILL.md) "
                     "to show phone and desktop results locally with mock data only.\n"
+                    "For iOS builds and TestFlight uploads, use "
+                    "[ios-testflight](../../.agents/skills/ios-testflight/SKILL.md).\n"
                     "For workdirectory operations or landing, use the corresponding "
                     "skill under ../../.agents/skills/ and run ../../otter from here.\n"
                     "For tracked backlog items, use "
