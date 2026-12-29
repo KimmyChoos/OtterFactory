@@ -17,7 +17,6 @@ from tracker.store import SQLiteStore
 
 TRACKER_DIRNAME = ".tracker"
 TRACKER_DBNAME = "tracker.db"
-EXTRA_PROJECTS = (("OtterHolt", "infra"), ("workspace", "workspace"))
 REPO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
@@ -86,9 +85,7 @@ class OtterWorkspaceObserver:
                     continue
                 if (child / ".git").is_dir():
                     candidates.append((child.name, "repo", str(child)))
-        for slug, kind in EXTRA_PROJECTS:
-            path = str(parent) if slug == "workspace" and parent.is_dir() else None
-            candidates.append((slug, kind, path))
+        candidates.append(("workspace", "workspace", str(parent)))
 
         for slug, kind, local_path in candidates:
             engine.add_project(slug, kind=kind, local_path=local_path, update_existing=False)

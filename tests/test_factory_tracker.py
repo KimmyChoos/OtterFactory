@@ -83,7 +83,7 @@ class FactoryTrackerTests(unittest.TestCase):
     def test_auto_seeds_projects_and_survival_across_lifecycle(self) -> None:
         projects = self.run_json("item", "project", "list")["projects"]
         slugs = {p["slug"] for p in projects}
-        self.assertTrue({"Factory", "Client", "Server", "OtterHolt", "workspace"}.issubset(slugs))
+        self.assertEqual(slugs, {"Factory", "Client", "Server", "workspace"})
 
         # Hidden .tracker folder must not show up in ./otter list
         self.assertEqual(self.run_json("list")["workdirectories"], [])

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -82,6 +83,124 @@ class Workspace(unittest.TestCase):
         return sha
 
 
+class GitHub(Workspace):
+    def setUp(self):
+        super().setUp()
+        root = patch.object(factory, "ROOT", self.factory)
+        root.start()
+        self.addCleanup(root.stop)
+
+    def test_standard_urls_and_pinned_ssh_host(self):
+        repo = "Example-Org/Client"
+        for url in (
+            f"git@github.com:{repo}.git", f"ssh://git@github.com/{repo}",
+            f"https://github.com/{repo}", f"https://github.com/{repo}.git",
+        ):
+            git(self.client, "remote", "set-url", "origin", url)
+            self.assertEqual(factory.origin(self.client), repo)
+        git(self.client, "remote", "set-url", "origin", f"git@gh-dev:{repo}.git")
+        with self.assertRaisesRegex(ValueError, "otter.sshHost"):
+            factory.origin(self.client)
+        git(self.factory, "config", "--local", "otter.sshHost", "gh-dev")
+        self.assertEqual(factory.origin(self.client), repo)
+        for url in (f"git@github.com:{repo}.git", f"https://github.com/{repo}", f"git@gh-dev2:{repo}"):
+            git(self.client, "remote", "set-url", "origin", url)
+            with self.assertRaisesRegex(ValueError, "otter.sshHost"):
+                factory.origin(self.client)
+
+    def test_reject_untrusted_or_ambiguous_urls(self):
+        for url in (
+            "https://github.com.example.org/team/Client", "https://user@github.com/team/Client",
+            "https://github.com/team/Client/other", "https://github.com/team/..",
+            "git@github.com:team/Client?ref=main", "git@githubXcom:team/Client",
+            "http://github.com/team/Client", "ssh://other@github.com/team/Client",
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                factory.remote_id(url, None)
+        git(self.client, "remote", "set-url", "origin", "https://github.com/team/Client")
+        git(self.client, "remote", "set-url", "--push", "origin", "git@github.com:team/client.git")
+        with self.assertRaisesRegex(ValueError, "fetch and push"):
+            factory.origin(self.client)
+        git(self.client, "remote", "set-url", "--push", "--add", "origin", "git@github.com:team/Client")
+        with self.assertRaisesRegex(ValueError, "single origin"):
+            factory.origin(self.client)
+
+    def github_task(self):
+        # Simulate a GitHub-backed task without fetching from the network.
+        self.run_cli("create", "demo", "Client")
+        manifest = self.task / factory.MANIFEST
+        data = json.loads(manifest.read_text())
+        data["repos"]["Client"]["origin"] = "team/Client"
+        manifest.write_text(json.dumps(data))
+        git(self.client, "remote", "set-url", "origin", "git@github.com:team/Client.git")
+
+    def test_changed_origin_blocks_archive_and_landing(self):
+        self.github_task()
+        git(self.client, "remote", "set-url", "origin", "git@github.com:another/Client.git")
+        for command in ("archive", "identity", "preflight"):
+            self.assertIn("remote changed", self.run_cli(command, "demo", fail=True))
+        self.assertTrue(self.tree.exists())
+
+    def test_worktree_push_override_blocks_landing(self):
+        self.run_cli("create", "demo", "Client")
+        git(self.client, "config", "extensions.worktreeConfig", "true")
+        git(self.tree, "config", "--worktree", "remote.origin.pushurl", "git@github.com:other/Client")
+        self.assertIn("fetch and push", self.run_cli("identity", "demo", fail=True))
+
+    def test_login_selection_and_verification(self):
+        self.github_task()
+        gh = self.factory / "gh"
+        gh.write_text("""#!/bin/sh
+set -eu
+test "$GH_HOST" = github.com
+test -z "${GITHUB_TOKEN-}${GH_REPO-}"
+case "$*" in
+    "auth status --hostname github.com --json hosts")
+        test -z "${GH_TOKEN-}"
+        echo "$ACCOUNTS" ;;
+    "auth token --hostname github.com --user $EXPECTED")
+        test -z "${GH_TOKEN-}"
+        echo "$CREDENTIAL" ;;
+    "api user --jq .login")
+        test "$GH_TOKEN" = fake-credential
+        echo "$LOGIN" ;;
+    "api repos/team/Client --jq .full_name")
+        test "$GH_TOKEN" = fake-credential
+        echo "$CANONICAL" ;;
+    *) exit 42 ;;
+esac
+""")
+        gh.chmod(0o700)
+        os.environ.update(
+            PATH=f"{self.factory}:{os.environ['PATH']}", GH_HOST="elsewhere",
+            GH_TOKEN="ambient", GITHUB_TOKEN="ambient", GH_REPO="another/repo",
+            CREDENTIAL="fake-credential", EXPECTED="alice", LOGIN="alice", CANONICAL="team/Client",
+        )
+
+        def accounts(*logins):
+            entries = [{"login": name, "state": "success"} for name in logins]
+            os.environ["ACCOUNTS"] = json.dumps({"hosts": {"github.com": entries}})
+
+        accounts()
+        self.assertIn("No github.com login", self.run_cli("identity", "demo", fail=True))
+        accounts("alice")
+        result = self.run_cli("identity", "demo")
+        self.assertEqual(result, {"login": "alice", "origins": {"Client": "team/Client"}})
+        accounts("alice", "alice2")
+        self.assertIn("otter.githubUser", self.run_cli("identity", "demo", fail=True))
+        git(self.factory, "config", "--local", "otter.githubUser", "alice2")
+        os.environ["EXPECTED"] = "alice2"
+        error = self.run_cli("preflight", "demo", fail=True)
+        self.assertIn("Unexpected GitHub account", error)
+        self.assertNotIn("fake-credential", error)
+        os.environ["LOGIN"] = "alice2"
+        self.assertEqual(self.run_cli("identity", "demo")["login"], "alice2")
+        os.environ["CANONICAL"] = "new-team/Client"
+        self.assertIn("differs from the saved origin", self.run_cli("identity", "demo", fail=True))
+        os.environ["CREDENTIAL"] = ""
+        self.assertIn("unavailable", self.run_cli("identity", "demo", fail=True))
+
+
 class Lifecycle(Workspace):
     def test_launch_brief_is_local_and_survives_follow_up(self):
         created = self.run_cli("create", "demo", "Client")
@@ -151,6 +270,27 @@ class Lifecycle(Workspace):
         )
         self.assertEqual(module.read_archive_bundle_id(archive), "com.example.Demo")
 
+        env_file = self.factory / "api-key.env"
+        env_file.write_text(
+            "ASC_KEY_ID=test\nASC_ISSUER_ID=test\nASC_KEY_PATH=test\n"
+            "ASC_KEYCHAIN_PATH=test\nASC_KEYCHAIN_PASS=test\n"
+        )
+        args = [str(archive), "--env-file", str(env_file), "--dry-run"]
+        with ExitStack() as stack:
+            unlock = stack.enter_context(patch.object(module, "unlock_signing_keychain"))
+            stack.enter_context(patch.object(module, "make_jwt"))
+            stack.enter_context(patch.object(module, "ensure_appstore_profile", return_value="test"))
+            stack.enter_context(patch.object(subprocess, "run"))
+            stack.enter_context(patch("sys.stderr"))
+            with self.assertRaises(SystemExit):
+                module.main(args)
+            unlock.assert_not_called()
+            env_file.write_text(env_file.read_text() + "ASC_TEAM_ID=TEAM123456\n")
+            for flags, team in [([], "TEAM123456"), (["--team-id", "TEAM654321"], "TEAM654321")]:
+                self.assertEqual(module.main(args + flags), 0)
+                written = plistlib.loads((self.factory / "Demo-ExportOptions.plist").read_bytes())
+                self.assertEqual(written["teamID"], team)
+
         for dry_run, expected_dest in ((False, "upload"), (True, "export")):
             opts = plistlib.loads(
                 module.build_export_options(
@@ -176,10 +316,10 @@ class Lifecycle(Workspace):
 
     def test_latest_on_create_and_add(self):
         sha = self.advance_main(self.client)
-        (self.client / "code").write_text("personal edit")
+        (self.client / "code").write_text("local edit")
         self.run_cli("create", "demo", "Client")
         self.assertEqual(git(self.tree, "rev-parse", "HEAD"), sha)
-        self.assertEqual((self.client / "code").read_text(), "personal edit")
+        self.assertEqual((self.client / "code").read_text(), "local edit")
         self.assertEqual((self.tree / "code").read_text(), "original\n")
         sha = self.advance_main(self.server)
         result = self.run_cli("add", "demo", "Server")
@@ -279,7 +419,8 @@ class Landing(Workspace):
             patch.object(factory, "ROOT", self.factory),
             patch.object(factory, "STORE", self.store),
             patch.object(factory, "origin", lambda path: f"example/{path.name}"),
-            patch.object(landing, "personal_env", return_value={}),
+            patch.object(landing, "github_env", return_value=("dev", {})),
+            patch.object(landing, "github_repo", lambda env, origin: origin),
             patch.object(
                 landing,
                 "pull_requests",

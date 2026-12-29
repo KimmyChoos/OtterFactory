@@ -35,6 +35,9 @@ xcodebuild archive \
 
 ## Sign and upload headlessly
 
+Set `ASC_TEAM_ID` to the app's Apple Developer Team ID in the local
+`~/.appstoreconnect/api-key.env`, or pass `--team-id TEAM_ID` to override it.
+Confirm that the team matches the app and API key before signing.
 Run [export_upload.py](export_upload.py) in this skill folder (`--dry-run` signs and
 exports a local `.ipa` without uploading):
 

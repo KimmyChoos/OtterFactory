@@ -720,7 +720,7 @@ class TrackerEngine:
         if is_worker(actor):
             raise TrackerError(
                 "PERMISSION_DENIED",
-                "Workers cannot triage items or set priority; file to inbox for coordinator/justin review",
+                "Workers cannot triage items or set priority; file to inbox for coordinator review",
                 exit_code=1,
             )
         if priority is not None:
@@ -1378,7 +1378,7 @@ class TrackerEngine:
                 if not force or is_worker(actor):
                     raise TrackerError(
                         "PERMISSION_DENIED",
-                        "Only the lease holder (or coordinator/justin with --force) can release this claim",
+                        "Only the lease holder (or a non-worker with --force) can release this claim",
                         exit_code=1,
                     )
             prev_owner = row["claim_owner"]
@@ -1627,7 +1627,7 @@ class TrackerEngine:
         if blocker_kind == "decision" and not (question and question.strip()):
             raise TrackerError(
                 "VALIDATION_ERROR",
-                "Decision blockers require --question for Justin",
+                "Decision blockers require --question",
                 exit_code=1,
             )
         now_iso = self._now_iso()
@@ -1981,15 +1981,14 @@ class TrackerEngine:
                     reason == "verified_merged"
                     and is_worker(actor)
                     and not meta_dict.get("mergeSha")
-                    and verified_by != "justin"
                 ):
                     raise TrackerError(
                         "PERMISSION_DENIED",
-                        "Closing as verified_merged by a worker requires mergeSha metadata or --verified-by justin",
+                        "Closing as verified_merged by a worker requires mergeSha metadata",
                         exit_code=1,
                     )
             elif row["status"] == "in_progress":
-                if (has_pr or reason == "verified_merged") and verified_by != "justin":
+                if has_pr or reason == "verified_merged":
                     raise TrackerError(
                         "INVALID_TRANSITION",
                         "PR-backed or merged work must pass through 'review' before closing",
@@ -2252,7 +2251,7 @@ class TrackerEngine:
                             "id": item["id"],
                             "title": item["title"],
                             "question": item["blocker_question"],
-                            "owner": item["owner"] or "justin",
+                            "owner": item["owner"] or "coordinator",
                         }
                     )
             elif item["status"] == "review":
@@ -2333,7 +2332,7 @@ class TrackerEngine:
             for r in ready_next[:10]:
                 lines.append(f"- {r['id']} [{r['priority']}/{r['impact']}] {','.join(r['projects'])} — {r['title']}")
         if decisions:
-            lines.append("\nDecisions for Justin")
+            lines.append("\nDecisions")
             for d in decisions[:15]:
                 lines.append(f"- {d['type']}: {d['id']} — {d['title']}")
 
@@ -2348,7 +2347,7 @@ class TrackerEngine:
             "blocked": blocked,
             "waiting": waiting,
             "ready_next": ready_next,
-            "decisions_for_justin": decisions,
+            "decisions": decisions,
             "rendered_text": "\n".join(lines),
         }
 

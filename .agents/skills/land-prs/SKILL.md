@@ -15,10 +15,30 @@ for follow-up. Cleanup and archive each require an explicit request.
 
 - Inspect every managed checkout, its instructions, work in progress and outstanding
   commits. Stage only task changes. Keep notes and artifacts local. Run the repo's checks.
-- Verify the Git identity is `justinchoo93` and the fetch and push URLs use
-  `git@github-personal:`. Use T3 PR tools only when their repo and personal account
-  are confirmed. Otherwise use `GH_TOKEN="$(gh auth token --user justinchoo93)" gh ...`
-  per command, checking `gh api user --jq .login` first. Never change the global account.
+- Before committing or publishing, run `./otter identity NAME` from the factory.
+  Confirm the returned login and exact repositories against the request and local
+  instructions. Stop on a mismatch. Follow the [local setup](../../../README.md#github-setup)
+  for ambiguous logins or a required SSH alias. Never switch the global account.
+- In each checkout, verify `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`
+  against the developer's expected name and email. Verify the push credentials
+  separately. For SSH, check the GitHub greeting from `ssh -T git@HOST` using the
+  actual configured host. For HTTPS, use the verified login's credential helper.
+  Stop if the identity is uncertain. Push to `origin` explicitly.
+- Use T3 PR tools only when both login and repository are confirmed. Otherwise
+  use the following function with `LOGIN` set to the verified login. Pass an
+  explicit `--repo OWNER/REPO` or the exact PR URL. Never print or log tokens.
+
+  ```sh
+  otter_gh() (
+    unset GH_TOKEN GITHUB_TOKEN GH_REPO
+    export GH_HOST=github.com
+    GH_TOKEN=$(gh auth token --hostname github.com --user "$LOGIN") || exit 1
+    test -n "$GH_TOKEN" || exit 1
+    export GH_TOKEN
+    test "$(gh api user --jq .login)" = "$LOGIN" || exit 1
+    gh "$@"
+  )
+  ```
 - The primary branch is `otter/NAME`. Name additional stack heads `otter/NAME--LAYER`.
   Check local and remote branches and all related open PRs. Preflight discovers those
   names for this task. Reconcile any other explicitly related PRs before proceeding.
@@ -44,7 +64,7 @@ for follow-up. Cleanup and archive each require an explicit request.
 3. Run preflight again immediately before **each** merge. Only merge the returned
    `next` PR targeting main, using the reported head SHA as the expected head.
    Prefer a merge commit for a stack when supported. With gh use
-   `gh pr merge URL --merge --match-head-commit SHA` under the personal account.
+   `otter_gh pr merge URL --merge --match-head-commit SHA` under the same verified login.
    Use the repo's allowed merge method. Never use admin bypass, auto-merge, a bulk
    stack merge or branch deletion. For a repo without strict GitHub checks, compare
    live main to `baseSha` one last time and restart on drift. A local comparison

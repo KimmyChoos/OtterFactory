@@ -11,7 +11,7 @@ The tracker is canonical for *what work exists, its triage, ownership, dependenc
 
 ## When to Use & When to Update
 
-- Use when starting, resuming, triaging, reporting on, or completing tracked personal development items — with or without an OtterFactory workdirectory.
+- Use when starting, resuming, triaging, reporting on, or completing tracked development items — with or without an OtterFactory workdirectory.
 - **Update on meaningful transitions only:** claim/release/handoff, key milestone (reproduction found, tests passing, PR opened), scope discovery, blocker, review handoff, and verified close.
 - **Do not spam** per-command logs or dump raw diffs into tracker notes. Put ephemeral scratch thoughts in `notes.md` and durable repo conventions in `AGENTS.md`.
 - Always pass `--json` (output is already JSON) and, on mutating calls you might retry, pass `--request-id <unique-token>` so retries return `"replayed": true` safely.
@@ -55,10 +55,10 @@ The tracker is canonical for *what work exists, its triage, ownership, dependenc
    ```sh
    ../../../otter item block <ITEM_ID> --actor worker:t3:<THREAD_ID> \
      --kind decision --reason "<Why stopped>" \
-     --question "<Single concrete question for Justin>" --json
+     --question "<Single concrete question for the user>" --json
    ```
 7. **Complete with evidence.**
-   - **PR-backed work:** Verify tests (and `ui-visual-evidence` captures for visible UI changes), open PR(s) if authorized, bind PR URL(s), then move to `review` — **do not** merge or mark `done` until Justin explicitly requests `land-prs` and merge SHAs are confirmed:
+   - **PR-backed work:** Verify tests (and `ui-visual-evidence` captures for visible UI changes), open PR(s) if authorized, bind PR URL(s), then move to `review` — **do not** merge or mark `done` until the user explicitly requests `land-prs` and merge SHAs are confirmed:
      ```sh
      ../../../otter item review <ITEM_ID> --actor worker:t3:<THREAD_ID> \
        --evidence "<Command + pass count; artifact paths; PR URL>" --json
@@ -73,19 +73,19 @@ The tracker is canonical for *what work exists, its triage, ownership, dependenc
 ## Coordinator Runbook
 
 1. **Intake & dedupe:** Check `./otter item dedupe "<title>" --json` or let `add` catch matches (exit `3`). Register new projects with `./otter item project add <SLUG> --kind repo`.
-2. **Triage `inbox -> ready`:** Only Justin or the coordinator sets `priority` (`p0..p3`) and promotes items. Confirm `kind`, `impact`, `projects`, `area:*` tag(s), and >= 1 verifiable `--accept` criterion:
+2. **Triage `inbox -> ready`:** Only a developer or the coordinator sets `priority` (`p0..p3`) and promotes items. Confirm `kind`, `impact`, `projects`, `area:*` tag(s), and >= 1 verifiable `--accept` criterion:
    ```sh
    ./otter item triage <ITEM_ID> --priority p1 --owner coordinator \
      --area api --accept "<Verifiable check>" --actor coordinator --json
    ```
 3. **Start a workdirectory (only on explicit request):** Follow [using-otterfactory](../using-otterfactory/SKILL.md) to run `./otter create SLUG REPO... --item <ITEM_ID>`, create/update the T3 project, and launch the thread. Bind the returned T3 thread link with `--kind t3_thread --binding-key t3_thread:<THREAD_ID>`.
-4. **Cross-project reporting:** Run `./otter item report --since <ISO_UTC> --json` and present `rendered_text` (or a concise summary) covering active items & owners (flagging stale leases), changes since last report, **blocked** vs. **waiting**, next ready queue, and concrete decisions for Justin.
+4. **Cross-project reporting:** Run `./otter item report --since <ISO_UTC> --json` and present `rendered_text` (or a concise summary) covering active items & owners (flagging stale leases), changes since last report, **blocked** vs. **waiting**, next ready queue, and decisions that need user input.
 5. **Adopt existing workdirectories safely:** Run `./otter item adopt --dry-run --json` before `./otter item adopt --json`. Adoption is idempotent and never edits `workdirectory.json` or `notes.md`.
-6. **Post-merge & cleanup:** After `land-prs` verifies merge SHAs, bind each merge SHA and run `./otter item close <ITEM_ID> --reason verified_merged --evidence "<PR + merge SHA>" --meta '{"mergeSha":"<SHA>"}' --actor coordinator --json`. Leave the workdirectory open until Justin asks for cleanup; items survive `archive`, `restore`, and `delete`.
+6. **Post-merge & cleanup:** After `land-prs` verifies merge SHAs, bind each merge SHA and run `./otter item close <ITEM_ID> --reason verified_merged --evidence "<PR + merge SHA>" --meta '{"mergeSha":"<SHA>"}' --actor coordinator --json`. Leave the workdirectory open until the user asks for cleanup; items survive `archive`, `restore`, and `delete`.
 
 ## Exceptions & Safe Recovery
 
-- **`ALREADY_CLAIMED` (exit `3`):** Another actor holds a lease. Do not overwrite or start editing. Pick another `ready` item, or report the conflict if Justin assigned that exact ID.
+- **`ALREADY_CLAIMED` (exit `3`):** Another actor holds a lease. Do not overwrite or start editing. Pick another `ready` item, or report the conflict if the user assigned that exact ID.
 - **`VERSION_CONFLICT` (exit `3`):** Re-read `show` / `context`, reconcile your edit, and retry with the new `--expect-version`.
 - **`NESTED_WORKTREE_STORE_REFUSED` (exit `4`):** You invoked `./otter item` from a linked `OtterFactory` worktree. Re-run using the printed `canonical_cli` (or pass `--db <sandbox.db>` for a draft trial).
 - **Stale lease with dirty checkout:** Inspect live `observed_workspace.repos.<Repo>.dirty` via `show` / `context` before `reclaim <ITEM_ID> --reason "<why>"`. Never reset or discard uncommitted changes; review `git status` and `git diff` first.

@@ -266,13 +266,13 @@ class TrackerCoreTests(unittest.TestCase):
             item_id,
             kind="pr",
             project="Client",
-            ref="https://github.com/justinchoo93/Client/pull/12",
+            ref="https://github.com/example-org/Client/pull/12",
             binding_key="pr:Client#12",
             actor="worker:t3:b",
         )
         with self.assertRaises(TrackerError) as ctx:
             self.engine.close_item(
-                item_id, reason="verified_merged", evidence="PR #12 open", actor="worker:t3:b"
+                item_id, reason="verified_merged", evidence="PR #12 open", verified_by="developer", actor="worker:t3:b"
             )
         self.assertEqual(ctx.exception.code, "INVALID_TRANSITION")
 
@@ -286,13 +286,13 @@ class TrackerCoreTests(unittest.TestCase):
         rep = self.engine.report(since="2026-12-27T00:00:00Z")
         self.assertEqual(len(rep["waiting"]), 1)
         self.assertEqual(len(rep["blocked"]), 0)
-        self.assertEqual(rep["decisions_for_justin"][0]["type"], "review_ready")
+        self.assertEqual(rep["decisions"][0]["type"], "review_ready")
         self.assertIn("Waiting", rep["rendered_text"])
 
         # Worker cannot close verified_merged without mergeSha; coordinator can with evidence
         with self.assertRaises(TrackerError) as ctx:
             self.engine.close_item(
-                item_id, reason="verified_merged", evidence="merged", actor="worker:t3:b"
+                item_id, reason="verified_merged", evidence="merged", verified_by="developer", actor="worker:t3:b"
             )
         self.assertEqual(ctx.exception.code, "PERMISSION_DENIED")
 

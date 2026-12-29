@@ -1,7 +1,7 @@
 # OtterFactory
 
 OtterFactory is opt-in. Use the local skills for explicit workdirectory and landing requests.
-Ordinary work has no prescribed process. Follow the personal workspace instructions in
+Ordinary work has no prescribed process. Follow the workspace instructions in
 `../AGENTS.md` when present and the instructions inside each checkout.
 
 - [using-otterfactory](.agents/skills/using-otterfactory/SKILL.md) manages tasks and T3 threads.

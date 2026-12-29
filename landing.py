@@ -2,21 +2,67 @@
 
 import json
 import os
+import re
 import subprocess
 from graphlib import CycleError, TopologicalSorter
 
-from factory import ACCOUNT, fetch, git, source
+from factory import fetch, git, local_setting, source
 
 
-def personal_env():
-    token = subprocess.check_output(["gh", "auth", "token", "--user", ACCOUNT], text=True).strip()
+def github_env():
+    """Select a stored github.com login, independent of the active account."""
+    env = dict(os.environ, GH_HOST="github.com")
+    for key in ("GH_TOKEN", "GITHUB_TOKEN", "GH_REPO"):
+        env.pop(key, None)
+    account = local_setting("otter.githubUser")
+    if account is None:
+        status = subprocess.check_output(
+            ["gh", "auth", "status", "--hostname", "github.com", "--json", "hosts"],
+            env=env, text=True,
+        )
+        accounts = json.loads(status)["hosts"].get("github.com", [])
+        if not accounts:
+            raise RuntimeError("No github.com login found. Run gh auth login --hostname github.com")
+        if len(accounts) != 1:
+            raise RuntimeError(
+                "Multiple github.com logins. In OtterFactory run git config --local otter.githubUser LOGIN"
+            )
+        if accounts[0].get("state") != "success":
+            raise RuntimeError("Check your github.com login with gh auth status")
+        account = accounts[0]["login"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", account):
+        raise ValueError("Invalid GitHub login. Check otter.githubUser")
+    token = subprocess.check_output(
+        ["gh", "auth", "token", "--hostname", "github.com", "--user", account],
+        env=env, text=True,
+    ).strip()
     if not token:
-        raise RuntimeError("Personal GitHub login unavailable")
-    env = dict(os.environ, GH_TOKEN=token, GH_HOST="github.com")
-    login = subprocess.check_output(["gh", "api", "user", "--jq", ".login"], env=env, text=True)
-    if login.strip() != ACCOUNT:
-        raise RuntimeError("Unexpected GitHub account")
-    return env
+        raise RuntimeError("GitHub login unavailable")
+    env = dict(env, GH_TOKEN=token)
+    login = subprocess.check_output(["gh", "api", "user", "--jq", ".login"], env=env, text=True).strip()
+    if login != account:
+        raise RuntimeError("Unexpected GitHub account. Check otter.githubUser and gh credentials")
+    return login, env
+
+
+def github_repo(env, origin):
+    """A transfer can leave the manifest and both Git URLs pointing at a redirect."""
+    return subprocess.check_output(
+        ["gh", "api", f"repos/{origin}", "--jq", ".full_name"], env=env, text=True
+    ).strip()
+
+
+def verify_task(task):
+    task.require("active")
+    task.validate()
+    for name, entry in task.repos.items():
+        if entry["origin"].startswith("/"):
+            raise ValueError(f"{name}: landing needs a GitHub origin")
+    login, env = github_env()
+    for name, entry in task.repos.items():
+        if github_repo(env, entry["origin"]) != entry["origin"]:
+            raise ValueError(f"{name}: GitHub repository differs from the saved origin")
+    return login, env
 
 
 def ancestor(repo, older, newer):
@@ -88,14 +134,10 @@ def issues(pr):
 
 
 def preflight(task):
-    task.require("active")
-    task.validate()
-    env = personal_env()
+    login, env = verify_task(task)
     blocked, opened, done, dependencies = [], {}, set(), {}
     for name, entry in task.repos.items():
         repo, tree, origin = source(name), task.path / name, entry["origin"]
-        if origin.startswith("/"):
-            raise ValueError(f"{name}: preflight needs a GitHub origin")
         if git(tree, "status", "--porcelain", binary=True):
             blocked.append(f"{name}: uncommitted changes")
         main = fetch(repo, "main")
@@ -172,6 +214,7 @@ def preflight(task):
         blocked.append("Circular PR dependencies")
         order = []
     return {
+        "login": login,
         "ready": not blocked,
         "blockers": blocked,
         "prs": opened,
