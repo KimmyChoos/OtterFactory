@@ -32,6 +32,10 @@ For visible UI changes, task instructions point workers to the
 the real interface on phone and desktop with mock data only. Captures stay in the
 task's local `artifacts/ui/` folder.
 
+For iOS apps, task instructions point workers to the
+[TestFlight skill](.agents/skills/ios-testflight/SKILL.md) for unsigned Release
+archives and unattended App Store Connect API key uploads.
+
 These skills live in this checkout. To use them from a parent workspace, reference
 their paths in that workspace's AGENTS.md. No global skill installation is required.
 

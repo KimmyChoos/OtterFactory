@@ -116,10 +116,12 @@ class Lifecycle(Workspace):
         self.assertEqual(git(self.client, "branch", "--list", self.branch), "")
 
     def test_skills_reachable_from_factory_and_new_task(self):
-        for rel in (
+        skills = (
             Path(".agents/skills/ui-visual-evidence/SKILL.md"),
+            Path(".agents/skills/ios-testflight/SKILL.md"),
             Path(".agents/skills/task-tracker/SKILL.md"),
-        ):
+        )
+        for rel in skills:
             target = self.factory / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(factory.ROOT / rel, target)
@@ -129,12 +131,48 @@ class Lifecycle(Workspace):
             instructions = (folder / "AGENTS.md").read_text()
             links = re.findall(r"\]\(([^)]+/SKILL\.md)\)", instructions)
             resolved = [(folder / link).resolve() for link in links]
-            for rel in (
-                Path(".agents/skills/ui-visual-evidence/SKILL.md"),
-                Path(".agents/skills/task-tracker/SKILL.md"),
-            ):
+            for rel in skills:
                 with self.subTest(folder=folder, skill=str(rel)):
                     self.assertIn(self.factory / rel, resolved)
+
+    def test_ios_testflight_helper_builds_manual_export_options(self):
+        import importlib.util
+        import plistlib
+
+        helper_path = factory.ROOT / ".agents/skills/ios-testflight/export_upload.py"
+        spec = importlib.util.spec_from_file_location("export_upload", helper_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        archive = self.factory / "Demo.xcarchive"
+        archive.mkdir()
+        (archive / "Info.plist").write_bytes(
+            plistlib.dumps({"ApplicationProperties": {"CFBundleIdentifier": "com.example.Demo"}})
+        )
+        self.assertEqual(module.read_archive_bundle_id(archive), "com.example.Demo")
+
+        for dry_run, expected_dest in ((False, "upload"), (True, "export")):
+            opts = plistlib.loads(
+                module.build_export_options(
+                    "com.example.Demo",
+                    "OtterFactory AppStore com.example.Demo",
+                    "TEAM123",
+                    dry_run=dry_run,
+                )
+            )
+            self.assertEqual(
+                opts,
+                {
+                    "destination": expected_dest,
+                    "method": "app-store-connect",
+                    "signingStyle": "manual",
+                    "signingCertificate": "Apple Distribution",
+                    "teamID": "TEAM123",
+                    "provisioningProfiles": {
+                        "com.example.Demo": "OtterFactory AppStore com.example.Demo"
+                    },
+                },
+            )
 
     def test_latest_on_create_and_add(self):
         sha = self.advance_main(self.client)

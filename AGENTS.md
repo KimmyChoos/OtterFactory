@@ -10,6 +10,8 @@ Ordinary work has no prescribed process. Follow the personal workspace instructi
 - For visible UI changes in a factory task, use
   [ui-visual-evidence](.agents/skills/ui-visual-evidence/SKILL.md) to show phone and
   desktop results locally with mock data only.
+- For iOS builds and TestFlight uploads, use
+  [ios-testflight](.agents/skills/ios-testflight/SKILL.md).
 - [land-prs](.agents/skills/land-prs/SKILL.md) coordinates GitHub PRs for one task.
 
 Run `./otter` from this checkout. Keep everything under `.workdirectories/` local, including
