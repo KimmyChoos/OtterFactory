@@ -49,17 +49,55 @@ You can request landing for either task by name or name both together.
 ## Local commands
 
 Put OtterFactory beside the primary checkouts. Use Python 3.9+, Git, tar and
-GitHub CLI on macOS or Linux. This personal setup uses the SSH alias
-`github-personal` and the GitHub CLI account `justinchoo93`. The agent handles
-T3 and remote mutations. The CLI prints JSON and works without a running service.
+GitHub CLI on macOS or Linux. The agent handles T3 and remote mutations.
+The CLI prints JSON and works without a running service.
 
 ```sh
 ./otter create onboarding Server Client
 ./otter add onboarding Docs
 ./otter list
 ./otter status onboarding
+./otter identity onboarding
 ./otter preflight onboarding
 ```
+
+### GitHub setup
+
+Each developer uses their own clone and GitHub login. With one stored
+`github.com` login in `gh` and standard GitHub SSH or HTTPS remotes, no Factory
+settings are needed. Configure your Git author name, email and push credentials
+for the same developer. Repository owners come from the remotes, so an
+organization name never needs to match your login.
+
+Run either of these commands **in the main OtterFactory clone** as needed.
+Replace the example login and alias with your own.
+
+```sh
+git config --local otter.githubUser alice
+git config --local otter.sshHost gh-alice
+```
+
+- Set `otter.githubUser` when more than one login is stored or when you want
+  to pin one account. Otherwise Factory discovers the sole login with
+  `gh auth status --hostname github.com --json hosts`. Factory ignores inherited
+  tokens for its GitHub CLI calls and checks the selected token against
+  `gh api user`. It leaves the active account unchanged.
+- Set `otter.sshHost` to require your existing trusted SSH alias on all managed
+  GitHub remotes, such as `git@gh-alice:example-org/Client.git`. This disables
+  direct github.com SSH and HTTPS for this Factory clone. Without a pin, use
+  `git@github.com:example-org/Client.git`, `ssh://git@github.com/example-org/Client.git`
+  or `https://github.com/example-org/Client.git`. The `.git` suffix is optional.
+
+Use `./otter identity NAME` before publishing. It checks the CLI login and
+requires one fetch URL and one push URL per checkout that resolve to exactly
+the saved `OWNER/REPO`, including case. It also checks the repository name
+returned by GitHub to catch stale redirects. Check Git author and transport credentials
+separately as described in the [landing skill](.agents/skills/land-prs/SKILL.md).
+Local absolute paths still work for offline tasks without GitHub landing.
+
+After a repository transfer, reconcile the verified new owner in the primary
+remote and each affected local `workdirectory.json` (including archived tasks)
+before landing or cleanup. Factory never follows an owner change automatically.
 
 ## Task tracker
 
@@ -76,6 +114,12 @@ binds it to OtterFactory workdirectories (`./otter create ... --item <id>`,
 `./otter item adopt --dry-run`), hydrates live Git/workdirectory status without
 duplicating it, refuses accidental stores inside linked `OtterFactory` worktrees,
 and preserves items and evidence across `archive`, `restore`, and `delete`.
+
+Each clone has its own tracker. New stores discover sibling repos and the
+workspace. Register other projects with `./otter item project add NAME --kind infra`.
+Existing projects and history stay intact. Reports expose pending decisions in
+`decisions`. The `--verified-by` option records attribution. PR-backed work
+still goes through review, and workers closing merged work must supply a merge SHA.
 
 Each new checkout starts at the SHA freshly fetched from its own `origin/main`.
 An unavailable main aborts creation. Local main and its uncommitted changes stay put.

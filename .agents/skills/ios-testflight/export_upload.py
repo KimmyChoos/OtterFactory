@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Headless iOS TestFlight signing and upload via local App Store Connect API key."""
 
+from __future__ import annotations
+
 import argparse
 import base64
 import hashlib
@@ -181,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=pathlib.Path, help="Path to unsigned .xcarchive")
     parser.add_argument("--export-dir", type=pathlib.Path, help="Export output directory")
-    parser.add_argument("--team-id", default="JX5C53X37N", help="Apple Developer Team ID")
+    parser.add_argument("--team-id", help="Apple Developer Team ID (defaults to ASC_TEAM_ID in --env-file)")
     parser.add_argument("--env-file", type=pathlib.Path, default=pathlib.Path.home() / ".appstoreconnect/api-key.env")
     parser.add_argument("--dry-run", action="store_true", help="Sign and export IPA locally without uploading")
     args = parser.parse_args(argv)
@@ -191,13 +193,16 @@ def main(argv: list[str] | None = None) -> int:
     bundle_id = read_archive_bundle_id(archive)
 
     cfg = load_env(args.env_file.expanduser())
+    team_id = args.team_id or cfg.get("ASC_TEAM_ID")
+    if not team_id:
+        parser.error("Set ASC_TEAM_ID in the local API key file or pass --team-id")
     local_sha1s = unlock_signing_keychain(cfg["ASC_KEYCHAIN_PATH"], cfg["ASC_KEYCHAIN_PASS"])
     token = make_jwt(cfg["ASC_KEY_ID"], cfg["ASC_ISSUER_ID"], cfg["ASC_KEY_PATH"])
     profile_name = ensure_appstore_profile(token, bundle_id, local_sha1s)
 
     export_dir.mkdir(parents=True, exist_ok=True)
     plist_path = export_dir.parent / f"{archive.stem}-ExportOptions.plist"
-    plist_path.write_bytes(build_export_options(bundle_id, profile_name, args.team_id, args.dry_run))
+    plist_path.write_bytes(build_export_options(bundle_id, profile_name, team_id, args.dry_run))
 
     clean_env = {k: v for k, v in os.environ.items() if k not in CLEAN_ENV_DROP}
     clean_env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"

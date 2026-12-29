@@ -66,7 +66,7 @@ def _make_common(include_defaults: bool) -> argparse.ArgumentParser:
     default_false = False if include_defaults else argparse.SUPPRESS
     parser.add_argument("--db", default=default_none, help="Explicit SQLite database path")
     parser.add_argument("--json", action="store_true", default=default_false, help="Emit JSON output")
-    parser.add_argument("--actor", default=default_none, help="Actor identifier (e.g. worker:t3:thr_1, coordinator, justin)")
+    parser.add_argument("--actor", default=default_none, help="Actor identifier (e.g. worker:t3:thr_1, coordinator, developer)")
     parser.add_argument("--request-id", default=default_none, help="Idempotency token for safe retries")
     return parser
 
@@ -264,7 +264,7 @@ def register_subparser(
     p_close.add_argument("id")
     p_close.add_argument("--reason", choices=CLOSE_REASONS, required=True)
     p_close.add_argument("--evidence", required=True)
-    p_close.add_argument("--verified-by", default=None)
+    p_close.add_argument("--verified-by", default=None, help="Record who verified the evidence")
     p_close.add_argument("--meta", default=None)
 
     p_reopen = sub.add_parser("reopen", parents=[sub_common], help="Reopen a done/canceled/review item")

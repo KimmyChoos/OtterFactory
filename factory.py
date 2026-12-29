@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".workdirectories"
 MANIFEST = "workdirectory.json"
-ACCOUNT = "justinchoo93"
 
 
 def ensure_store():
@@ -44,14 +43,52 @@ def source(repo):
     return path
 
 
-def origin(path):
-    url = git(path, "remote", "get-url", "origin")
-    match = re.fullmatch(r"git@github-personal:([\w.-]+/[\w.-]+?)\.git", url)
-    if match:
-        return match.group(1)
+def local_setting(key):
+    """Only the Factory clone can select the account or trusted SSH host."""
+    result = subprocess.run(
+        ["git", "-C", ROOT, "config", "--local", "--get-all", key],
+        capture_output=True, text=True,
+    )
+    if result.returncode == 1:
+        return None
+    result.check_returncode()
+    values = result.stdout.splitlines()
+    if len(values) != 1 or not values[0].strip():
+        raise ValueError(f"Expected one nonempty {key} in OtterFactory's local Git config")
+    return values[0]
+
+
+def remote_id(url, alias):
+    if "\n" in url or "\r" in url:
+        raise ValueError("Expected a single origin URL per direction")
     if Path(url).is_absolute():  # Local bare origins for offline development.
         return url
-    raise ValueError(f"{path.name}: expected a github-personal SSH origin")
+    host = alias or "github.com"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", host):
+        raise ValueError("Invalid otter.sshHost in OtterFactory's local Git config")
+    prefixes = (f"git@{host}:", f"ssh://git@{host}/")
+    if not alias:
+        prefixes += ("https://github.com/",)
+    for prefix in prefixes:
+        if url.startswith(prefix):
+            slug = url[len(prefix):].removesuffix(".git")
+            if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", slug):
+                if slug.split("/")[1] not in (".", ".."):
+                    return slug
+    raise ValueError(f"Expected a GitHub origin via {' or '.join(prefixes)} (see otter.sshHost)")
+
+
+def origin(path):
+    alias = local_setting("otter.sshHost")
+
+    def read(*flags):
+        urls = git(path, "remote", "get-url", "--all", *flags, "origin", binary=True)
+        return remote_id(urls.decode().removesuffix("\n"), alias)
+
+    remote = read()
+    if read("--push") != remote:
+        raise ValueError(f"{path.name}: origin fetch and push repositories differ")
+    return remote
 
 
 def fetch(path, branch):
@@ -212,7 +249,7 @@ Use the existing checkouts. Do not create another worktree or delegate this task
                 (self.path / "brief.md").write_text(self._brief(pending, item), encoding="utf-8")
                 (self.path / "AGENTS.md").write_text(
                     f"# {self.name}\n\nWork inside the checkouts in this folder. "
-                    "Read ../../AGENTS.md, ../../../AGENTS.md and each relevant repo's "
+                    "Read ../../AGENTS.md, ../../../AGENTS.md (if present) and each relevant repo's "
                     "AGENTS.md. The [launch brief](brief.md) records the original handoff. "
                     "Keep it intact and use notes.md for follow-up.\n"
                     "Check and use each repo's declared runtime version when running its tools.\n"
@@ -251,6 +288,8 @@ Use the existing checkouts. Do not create another worktree or delegate this task
             if self.state == "active":
                 if not (tree / ".git").is_file() or (tree / ".git").is_symlink():
                     raise ValueError(f"{name}: expected a linked worktree")
+                if origin(tree) != entry["origin"]:
+                    raise ValueError(f"{name}: worktree remote changed")
                 metadata = Path(git(tree, "rev-parse", "--absolute-git-dir"))
                 if (
                     metadata.parent != repo / ".git" / "worktrees"

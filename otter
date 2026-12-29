@@ -21,6 +21,7 @@ def main():
         "create": "Create worktrees from freshly fetched origin/main",
         "add": "Add new repositories from freshly fetched origin/main",
         "status": "Show the task, worktrees and T3 project arguments",
+        "identity": "Verify the task's origins and GitHub CLI login before publishing",
         "archive": "Snapshot dirty files, remove worktrees and keep branches",
         "restore": "Restore archived worktrees at their saved branch tips",
         "delete": "Permanently delete a task, its worktrees and its primary local task branches",
@@ -70,6 +71,11 @@ def main():
             return status
         elif args.command == "restore":
             task.restore()
+        elif args.command == "identity":
+            from landing import verify_task
+
+            login, _ = verify_task(task)
+            return {"login": login, "origins": {k: v["origin"] for k, v in task.repos.items()}}
         elif args.command == "preflight":
             from landing import preflight
 
