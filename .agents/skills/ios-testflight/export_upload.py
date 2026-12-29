@@ -168,6 +168,40 @@ def read_archive_bundle_id(archive_path: pathlib.Path) -> str:
     return bundle_id
 
 
+def detect_team(archive: pathlib.Path, bundle_id: str) -> str | None:
+    info = plistlib.loads((archive / "Info.plist").read_bytes())
+    team = info["ApplicationProperties"].get("Team")
+    if team:
+        return team
+
+    # Unsigned archives usually have an empty Team. Prefer the original checkout.
+    scheme = info.get("SchemeName")
+    if not scheme or pathlib.Path(scheme).name != scheme or scheme in (".", ".."):
+        return None
+    project = pathlib.Path.cwd() / f"{scheme}.xcodeproj"
+    for parent in archive.parents:
+        if (parent / "workdirectory.json").is_file():
+            candidate = parent / scheme / project.name
+            if candidate.is_dir():
+                project = candidate
+            break
+    if not project.is_dir():
+        return None
+
+    result = subprocess.run(
+        ["/usr/bin/xcodebuild", "-project", str(project), "-scheme", scheme,
+         "-configuration", "Release", "-destination", "generic/platform=iOS",
+         "-disableAutomaticPackageResolution", "-showBuildSettings", "-json"],
+        capture_output=True, text=True,
+    )
+    if result.returncode:
+        return None
+    settings = [target["buildSettings"] for target in json.loads(result.stdout)]
+    teams = {s.get("DEVELOPMENT_TEAM") for s in settings
+             if s.get("PRODUCT_BUNDLE_IDENTIFIER") == bundle_id}
+    return teams.pop() if len(teams) == 1 else None
+
+
 def build_export_options(bundle_id: str, profile_name: str, team_id: str, dry_run: bool) -> bytes:
     return plistlib.dumps({
         "destination": "export" if dry_run else "upload",
@@ -183,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=pathlib.Path, help="Path to unsigned .xcarchive")
     parser.add_argument("--export-dir", type=pathlib.Path, help="Export output directory")
-    parser.add_argument("--team-id", help="Apple Developer Team ID (defaults to ASC_TEAM_ID in --env-file)")
+    parser.add_argument("--team-id", help="Override the automatically detected Apple Developer Team ID")
     parser.add_argument("--env-file", type=pathlib.Path, default=pathlib.Path.home() / ".appstoreconnect/api-key.env")
     parser.add_argument("--dry-run", action="store_true", help="Sign and export IPA locally without uploading")
     args = parser.parse_args(argv)
@@ -193,9 +227,9 @@ def main(argv: list[str] | None = None) -> int:
     bundle_id = read_archive_bundle_id(archive)
 
     cfg = load_env(args.env_file.expanduser())
-    team_id = args.team_id or cfg.get("ASC_TEAM_ID")
-    if not team_id:
-        parser.error("Set ASC_TEAM_ID in the local API key file or pass --team-id")
+    team_id = args.team_id or cfg.get("ASC_TEAM_ID") or detect_team(archive, bundle_id)
+    if not re.fullmatch(r"[A-Z0-9]{10}", team_id or ""):
+        parser.error("Cannot resolve signing team. Run from the app checkout or pass --team-id TEAM_ID.")
     local_sha1s = unlock_signing_keychain(cfg["ASC_KEYCHAIN_PATH"], cfg["ASC_KEYCHAIN_PASS"])
     token = make_jwt(cfg["ASC_KEY_ID"], cfg["ASC_ISSUER_ID"], cfg["ASC_KEY_PATH"])
     profile_name = ensure_appstore_profile(token, bundle_id, local_sha1s)

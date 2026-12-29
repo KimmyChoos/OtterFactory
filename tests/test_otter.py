@@ -280,11 +280,36 @@ class Lifecycle(Workspace):
             unlock = stack.enter_context(patch.object(module, "unlock_signing_keychain"))
             stack.enter_context(patch.object(module, "make_jwt"))
             stack.enter_context(patch.object(module, "ensure_appstore_profile", return_value="test"))
-            stack.enter_context(patch.object(subprocess, "run"))
+            run = stack.enter_context(patch.object(subprocess, "run"))
             stack.enter_context(patch("sys.stderr"))
             with self.assertRaises(SystemExit):
                 module.main(args)
             unlock.assert_not_called()
+            props = {"CFBundleIdentifier": "com.example.Demo", "Team": ""}
+            info = {"ApplicationProperties": props, "SchemeName": "Demo"}
+            (archive / "Info.plist").write_bytes(plistlib.dumps(info))
+            (self.factory / "workdirectory.json").write_text("{}")
+            (self.factory / "Demo/Demo.xcodeproj").mkdir(parents=True)
+            run.return_value.returncode = 0
+            targets = [{"buildSettings": {"PRODUCT_BUNDLE_IDENTIFIER": "other",
+                                         "DEVELOPMENT_TEAM": "OTHER12345"}}]
+            run.return_value.stdout = json.dumps(targets)
+            with self.assertRaises(SystemExit):
+                module.main(args)
+            unlock.assert_not_called()
+            targets.append({"buildSettings": {"PRODUCT_BUNDLE_IDENTIFIER": "com.example.Demo",
+                                               "DEVELOPMENT_TEAM": "AUTO123456"}})
+            run.return_value.stdout = json.dumps(targets)
+            self.assertEqual(module.main(args), 0)
+            written = plistlib.loads((self.factory / "Demo-ExportOptions.plist").read_bytes())
+            self.assertEqual(written["teamID"], "AUTO123456")
+            targets[0]["buildSettings"]["PRODUCT_BUNDLE_IDENTIFIER"] = "com.example.Demo"
+            run.return_value.stdout = json.dumps(targets)
+            with self.assertRaises(SystemExit):
+                module.main(args)
+            props["Team"] = "ARCH123456"
+            (archive / "Info.plist").write_bytes(plistlib.dumps(info))
+            self.assertEqual(module.detect_team(archive, "com.example.Demo"), "ARCH123456")
             env_file.write_text(env_file.read_text() + "ASC_TEAM_ID=TEAM123456\n")
             for flags, team in [([], "TEAM123456"), (["--team-id", "TEAM654321"], "TEAM654321")]:
                 self.assertEqual(module.main(args + flags), 0)
