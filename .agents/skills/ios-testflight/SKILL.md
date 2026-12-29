@@ -35,34 +35,27 @@ xcodebuild archive \
 
 ## Sign and upload headlessly
 
-1. Write `$TASK/artifacts/archives/ExportOptions.plist` with `method` set to
-   `app-store-connect`, `destination` set to `upload` (or `export` for a local
-   signing dry run), `signingStyle` set to `automatic`, and `teamID` set to the
-   project's `DEVELOPMENT_TEAM`.
-2. Authenticate with the local **Admin** App Store Connect Team API Key at
-   `~/.appstoreconnect/api-key.env` (`ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID`),
-   which supports Cloud Managed `Apple Distribution` signing without interactive 2FA.
-   Do not rely on Xcode GUI Apple ID sessions, which expire. If `api-key.env` is
-   missing, request `issuer_id`, `key_id`, and the **pasted** `.p8` text via T3
-   `request_secret` (`delivery: "file"`, never plain chat and never a `~/Downloads/`
-   path blocked by macOS TCC) and store them in `~/.appstoreconnect/` (`0700`
-   directories, `0600` files). Never print or commit `.p8` contents.
-3. Run `xcodebuild -exportArchive` with system `PATH` only (Homebrew's `rsync`
-   breaks export with `"Copy failed"`) and Electron/XPC variables unset:
+Run [export_upload.py](export_upload.py) in this skill folder (`--dry-run` signs and
+exports a local `.ipa` without uploading):
 
-   ```sh
-   . "$HOME/.appstoreconnect/api-key.env"
-   env -u __CFBundleIdentifier -u XPC_SERVICE_NAME -u XPC_FLAGS -u ELECTRON_RUN_AS_NODE \
-     PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-     xcodebuild -exportArchive \
-     -archivePath "$TASK/artifacts/archives/<App>-<Build>.xcarchive" \
-     -exportOptionsPlist "$TASK/artifacts/archives/ExportOptions.plist" \
-     -exportPath "$TASK/artifacts/archives/export-<App>-<Build>" \
-     -allowProvisioningUpdates \
-     -authenticationKeyPath "$ASC_KEY_PATH" \
-     -authenticationKeyID "$ASC_KEY_ID" \
-     -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-   ```
+```sh
+python3 <factory>/.agents/skills/ios-testflight/export_upload.py \
+  "$TASK/artifacts/archives/<App>-<Build>.xcarchive"
+```
 
-4. Confirm `** EXPORT SUCCEEDED **` (`Uploaded <App>`). Upload acceptance means
-   App Store Connect began processing, not immediate tester availability.
+- **Why manual profile export:** Xcode GUI Apple ID logins expire and require 2FA, and
+  Apple blocks Team API Keys from Cloud Managed Distribution signing (`Cloud signing
+  permission error`). `export_upload.py` unlocks `~/.appstoreconnect/signing.keychain-db`
+  (local `Apple Distribution` identity), ensures an `ACTIVE` `IOS_APP_STORE` profile
+  bound to that certificate exists via App Store Connect `POST /v1/profiles`, and runs
+  `xcodebuild -exportArchive` (`signingStyle: manual`) with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`
+  so Homebrew's `rsync` cannot break export (`"Copy failed"`).
+- **New machine bootstrap:** If `~/.appstoreconnect/api-key.env` is missing, request
+  `issuer_id`, `key_id`, and **pasted** `.p8` text via T3 `request_secret` (`delivery:
+  "file"`, never plain chat or `~/Downloads/` paths blocked by macOS TCC), mint a
+  `DISTRIBUTION` certificate via `POST /v1/certificates`, import it into
+  `~/.appstoreconnect/signing.keychain-db` (`0700` dirs, `0600` files) with
+  `security set-key-partition-list -S apple-tool:,apple:,codesign:`, and never print
+  or commit keys or passwords.
+- **Verification:** Confirm `** EXPORT SUCCEEDED **` (`Uploaded <App>`). Upload
+  acceptance means App Store Connect began processing, not immediate tester availability.
