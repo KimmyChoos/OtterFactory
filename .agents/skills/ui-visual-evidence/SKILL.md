@@ -61,8 +61,12 @@ captures. Stop temporary services you started and restore any temporary override
 For each platform and size, pair the action's before and after shots. Beside
 or below them, pair the matching before and after views of each offscreen
 control from that run. Label each pair with the control and both observed
-values so reviewers can check them against the screenshots at readable scale. In T3
-when visuals are requested, use html_preview then html_render with a local
-comparison page embedding the captures. Link the original files by absolute path.
+values so reviewers can check them against the screenshots at readable scale.
+
+In every T3 thread, you must use `html_preview` then `html_render` to show the
+screenshots inline in an interactive HTML page (for example, with phone and
+desktop tabs). Saving or linking files alone is insufficient.
+
+Link the original files by absolute path.
 Include the fixture, steps to reproduce, observed result, and any defects or
 limitations. Distinguish mock behavior from live integration coverage.
