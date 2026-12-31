@@ -25,7 +25,8 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
    The workdirectory itself is the T3 project root. Each tracked folder is already
    a linked worktree. Keep auto-pull off for these task checkouts.
 3. Complete the [launch brief](#launch-brief) in `workspaceRoot/brief.md`.
-   Compare the saved original request with the user's message before sending.
+   Check the original request word for word and the whole brief for added scope
+   or restrictions before sending.
 4. Starting a workdirectory includes a new T3 thread. Leave the coordinator where
    it is. Use `t3_thread_launch` with this project, `workspaceStrategy: { "type": "root" }`
    and a descriptive title. Read the completed file and pass its full text unchanged
@@ -41,13 +42,20 @@ Use only when the user requests this workflow. Leave ordinary coding tasks alone
 
 Replace all template prompts before launch. Keep short tasks short.
 
+Preserve the user's intent throughout the brief. Leave gaps open. Include a
+requirement or restriction only if it comes from the user, applicable instructions
+or a verified technical constraint. Don't turn “I want to brainstorm” into
+“brainstorm only.” Don't forbid consulting relevant documentation just because
+the user didn't mention it.
+
 - **Original request** — Copy the user's words verbatim, including typos, line
   breaks and exclusions. Keep any follow-up messages distinct. If the original
   text is unavailable, say so and identify the source you have. Mark any
   redactions explicitly. Never copy credentials into a brief or thread.
 - **Additional context** — Include only relevant prior decisions and references.
-- **Coordinator interpretation** and **Assumptions** — Separate your reading of
-  the goal from unconfirmed choices. The user's instructions take precedence.
+- **Coordinator interpretation** and **Assumptions** — Default to `None`. If the
+  user supplied an assumption, attribute it to them. Leave unresolved choices
+  as open questions in **Additional context**.
 - **Repositories** — Explain why each checkout is included. Give paths and reasons
   for read-only references separately. Check the list against `trackedFolders`.
 - **Expected outcome** — State what to deliver and how to check it. Preserve the

@@ -201,11 +201,11 @@ class Task:
 
 ## Coordinator interpretation
 
-[What the coordinator understands the goal to be]
+None
 
 ## Assumptions
 
-[Unconfirmed choices or none]
+None
 
 ## Repositories
 
