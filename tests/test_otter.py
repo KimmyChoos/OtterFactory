@@ -210,6 +210,8 @@ class Lifecycle(Workspace):
             "Original request", "Additional context", "Coordinator interpretation",
             "Assumptions", "Repositories", "Expected outcome", "Operating instructions",
         ])
+        for heading in ("Coordinator interpretation", "Assumptions"):
+            self.assertIn(f"## {heading}\n\nNone\n\n", template)
         self.assertIn(created["project"]["workspaceRoot"], template)
         self.assertIn(created["project"]["trackedFolders"][0]["path"], template)
         self.assertIn("Read-only references", template)
